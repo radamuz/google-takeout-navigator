@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Google Takeout Navigator</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --bg-alt: #efe6d6;
+      --ink: #1f2a2e;
+      --muted: #5b6b6f;
+      --accent: #2c6f73;
+      --accent-2: #d8893b;
+      --panel: #ffffff;
+      --panel-shadow: 0 20px 50px rgba(27, 35, 40, 0.12);
+      --radius: 18px;
+      --mono: "Courier New", Courier, monospace;
+      --ui: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--ui);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 20%, rgba(216, 137, 59, 0.18), transparent 55%),
+        radial-gradient(circle at 80% 0%, rgba(44, 111, 115, 0.18), transparent 50%),
+        linear-gradient(120deg, var(--bg), var(--bg-alt));
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 32px 40px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 32px;
+      letter-spacing: 0.5px;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 720px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(240px, 320px) 1fr;
+      gap: 20px;
+      padding: 0 32px 32px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--panel-shadow);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      min-height: 60vh;
+      animation: fadeIn 0.6s ease both;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+    }
+
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .search {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(44, 111, 115, 0.08);
+    }
+
+    .search input {
+      border: none;
+      background: transparent;
+      flex: 1;
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .tree,
+    .results {
+      margin-top: 12px;
+      overflow: auto;
+      flex: 1;
+      padding-right: 6px;
+    }
+
+    .tree ul {
+      list-style: none;
+      padding-left: 14px;
+      margin: 6px 0;
+    }
+
+    .tree li {
+      margin: 4px 0;
+    }
+
+    .node {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 8px;
+      transition: background 0.2s ease;
+    }
+
+    .node:hover,
+    .node.active {
+      background: rgba(44, 111, 115, 0.12);
+    }
+
+    .node .label {
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .node .badge {
+      font-size: 10px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      background: rgba(216, 137, 59, 0.2);
+      border-radius: 999px;
+      color: var(--accent);
+    }
+
+    .toggle {
+      width: 18px;
+      height: 18px;
+      border: none;
+      background: rgba(44, 111, 115, 0.2);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .preview {
+      display: grid;
+      grid-template-rows: auto auto auto;
+      gap: 14px;
+      height: auto;
+      align-content: start;
+    }
+
+    .preview .frame {
+      background: rgba(31, 42, 46, 0.05);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .preview img,
+    .preview video,
+    .preview audio,
+    .preview iframe {
+      max-width: 100%;
+      height: auto;
+      border: none;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .preview iframe {
+      width: 100%;
+      height: 70vh;
+      min-height: 240px;
+    }
+
+    .panel.preview {
+      min-height: 0;
+      align-self: start;
+    }
+
+    .mbox-view {
+      display: grid;
+      grid-template-columns: minmax(200px, 260px) 1fr;
+      gap: 12px;
+      width: 100%;
+      height: 100%;
+    }
+
+    .mbox-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-right: 1px solid rgba(44, 111, 115, 0.2);
+      padding-right: 10px;
+      overflow: hidden;
+    }
+
+    .mbox-toolbar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .mbox-toolbar input[type="search"],
+    .mbox-toolbar input[type="number"] {
+      border: 1px solid rgba(44, 111, 115, 0.2);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .mbox-toolbar label {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mbox-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mbox-controls button {
+      border: none;
+      background: rgba(44, 111, 115, 0.2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .mbox-status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mbox-list {
+      overflow: auto;
+      padding-right: 4px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .mbox-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      background: rgba(44, 111, 115, 0.06);
+      transition: background 0.2s ease;
+    }
+
+    .mbox-item:hover,
+    .mbox-item.active {
+      background: rgba(44, 111, 115, 0.16);
+    }
+
+    .mbox-item h4 {
+      margin: 0 0 4px;
+      font-size: 12px;
+    }
+
+    .mbox-item p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    .mbox-preview {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 8px;
+      height: 100%;
+    }
+
+    .mbox-headers {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .mbox-body {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    .mbox-attachments {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .mbox-attachments a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .mbox-attachments a:hover {
+      text-decoration: underline;
+    }
+
+    .file-path {
+      font-family: var(--mono);
+      font-size: 13px;
+      background: rgba(44, 111, 115, 0.08);
+      padding: 8px 10px;
+      border-radius: 10px;
+      word-break: break-all;
+    }
+
+    .actions a {
+      text-decoration: none;
+      color: var(--panel);
+      background: var(--accent);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      margin-right: 8px;
+    }
+
+    .actions a.secondary {
+      background: var(--accent-2);
+    }
+
+    .results .result {
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .results .result:hover {
+      background: rgba(44, 111, 115, 0.12);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Google Takeout Navigator</h1>
+    <p>Browse and preview files locally. Select a file to preview it on the right. MBOX files can be parsed inline when the browser can read the file.</p>
+  </header>
+
+  <div class="app">
+    <section class="panel" aria-label="File tree">
+      <h2>Library</h2>
+      <div class="search">
+        <span>Search</span>
+        <input id="search" type="search" placeholder="Type to filter paths" />
+      </div>
+      <div class="meta" id="stats"></div>
+      <div class="tree" id="tree"></div>
+      <div class="results" id="results" hidden></div>
+    </section>
+
+    <section class="panel preview" aria-label="Preview">
+      <h2>Preview</h2>
+      <div class="frame" id="frame">No file selected.</div>
+      <div class="file-path" id="filePath">Select a file to preview.</div>
+      <div>
+        <div class="actions" id="actions"></div>
+        <div class="meta" id="details"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="index-data.js"></script>
+  <script>
+    const entries = Array.isArray(window.FILE_INDEX) ? window.FILE_INDEX : [];
+    const fileEntries = entries.filter((entry) => entry.type === "file");
+    const root = { name: "root", path: "", type: "dir", children: new Map(), entry: null };
+
+    const imageExt = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"]);
+    const videoExt = new Set(["mp4", "webm", "mov", "m4v"]);
+    const audioExt = new Set(["mp3", "wav", "ogg", "m4a"]);
+    const textExt = new Set(["txt", "json", "md", "csv", "log", "xml", "html", "htm"]);
+    const pdfExt = new Set(["pdf"]);
+    const mboxExt = new Set(["mbox"]);
+
+    function encodePath(path) {
+      return path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function formatSize(bytes) {
+      if (!Number.isFinite(bytes)) return "-";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let size = bytes;
+      let idx = 0;
+      while (size >= 1024 && idx < units.length - 1) {
+        size /= 1024;
+        idx += 1;
+      }
+      return `${size.toFixed(size >= 10 || idx === 0 ? 0 : 1)} ${units[idx]}`;
+    }
+
+    function buildMboxShell() {
+      const wrapper = document.createElement("div");
+      wrapper.className = "mbox-view";
+      wrapper.innerHTML = `
+        <div class="mbox-sidebar">
+          <div class="mbox-toolbar">
+            <input class="mbox-filter" type="search" placeholder="Filter subject or from" />
+            <label>Page size <input class="mbox-pagesize" type="number" min="5" value="50" /></label>
+            <label>Page <input class="mbox-page" type="number" min="1" value="1" /></label>
+            <div class="mbox-controls">
+              <button type="button" class="mbox-prev">Prev</button>
+              <button type="button" class="mbox-next">Next</button>
+            </div>
+            <input class="mbox-search" type="search" placeholder="Global search (subject/from/to)" />
+            <div class="mbox-controls">
+              <button type="button" class="mbox-search-btn">Search all</button>
+              <button type="button" class="mbox-clear-btn">Clear search</button>
+            </div>
+            <input class="mbox-file" type="file" accept=".mbox" />
+          </div>
+          <div class="mbox-status">Select a message to read.</div>
+          <div class="mbox-list"></div>
+        </div>
+        <div class="mbox-preview">
+          <div class="mbox-headers"></div>
+          <div class="mbox-body">No message selected.</div>
+          <div class="mbox-attachments"></div>
+        </div>
+      `;
+      return {
+        wrapper,
+        filterInput: wrapper.querySelector(".mbox-filter"),
+        pageSizeInput: wrapper.querySelector(".mbox-pagesize"),
+        pageInput: wrapper.querySelector(".mbox-page"),
+        prevBtn: wrapper.querySelector(".mbox-prev"),
+        nextBtn: wrapper.querySelector(".mbox-next"),
+        searchInput: wrapper.querySelector(".mbox-search"),
+        searchBtn: wrapper.querySelector(".mbox-search-btn"),
+        clearBtn: wrapper.querySelector(".mbox-clear-btn"),
+        fileInput: wrapper.querySelector(".mbox-file"),
+        status: wrapper.querySelector(".mbox-status"),
+        list: wrapper.querySelector(".mbox-list"),
+        headers: wrapper.querySelector(".mbox-headers"),
+        body: wrapper.querySelector(".mbox-body"),
+        attachments: wrapper.querySelector(".mbox-attachments"),
+        text: "",
+        messages: [],
+        offsets: [],
+        file: null,
+        searchResults: [],
+        searchQuery: "",
+        searchToken: 0,
+        headerCache: new Map(),
+        offsetIndexMap: new Map(),
+      };
+    }
+
+    function parseMboxMessage(lines, maxBodyChars) {
+      const headers = {};
+      let current = "";
+      let idx = 1;
+      for (; idx < lines.length; idx += 1) {
+        const line = lines[idx];
+        if (line === "") {
+          idx += 1;
+          break;
+        }
+        if (/^[\t ]/.test(line) && current) {
+          headers[current] = `${headers[current]} ${line.trim()}`;
+          continue;
+        }
+        const split = line.indexOf(":");
+        if (split > 0) {
+          current = line.slice(0, split);
+          headers[current] = line.slice(split + 1).trim();
+        }
+      }
+      let body = lines.slice(idx).join("\n");
+      let truncated = false;
+      if (body.length > maxBodyChars) {
+        body = body.slice(0, maxBodyChars);
+        truncated = true;
+      }
+      return {
+        headers,
+        body,
+        truncated,
+        subject: headers.Subject || "(no subject)",
+        from: headers.From || "",
+        to: headers.To || "",
+        date: headers.Date || "",
+      };
+    }
+
+    function renderMboxList(ui) {
+      const term = ui.filterInput.value.trim().toLowerCase();
+      ui.list.innerHTML = "";
+      const matches = ui.messages.filter((msg) => {
+        if (!term) return true;
+        return `${msg.subject} ${msg.from}`.toLowerCase().includes(term);
+      });
+      ui.status.textContent = `Messages: ${matches.length}`;
+      matches.forEach((msg, idx) => {
+        const item = document.createElement("div");
+        item.className = "mbox-item";
+        item.innerHTML = `<h4>${msg.subject}</h4><p>${msg.from || "Unknown sender"}</p>`;
+        item.addEventListener("click", () => {
+          if (Number.isInteger(msg.offset)) {
+            loadMboxMessage(ui, msg, item);
+            return;
+          }
+          ui.list.querySelectorAll(".mbox-item").forEach((el) => el.classList.remove("active"));
+          item.classList.add("active");
+          ui.headers.textContent = `From: ${msg.from || "-"} | To: ${msg.to || "-"} | Date: ${msg.date || "-"}`;
+          ui.body.textContent = msg.body.trim() || "(empty body)";
+          if (msg.truncated) {
+            ui.body.textContent += "\n\n[Body truncated]";
+          }
+          ui.attachments.textContent = "Attachments require file indexing.";
+        });
+        ui.list.appendChild(item);
+        if (idx === 0 && !ui.headers.textContent) {
+          item.click();
+        }
+      });
+    }
+
+    function readFileSlice(slice) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => {
+          const err = reader.error || new Error("File read failed");
+          reject(err);
+        };
+        reader.readAsArrayBuffer(slice);
+      });
+    }
+
+    function isFromLine(bytes, index) {
+      return (
+        bytes[index] === 70 &&
+        bytes[index + 1] === 114 &&
+        bytes[index + 2] === 111 &&
+        bytes[index + 3] === 109 &&
+        bytes[index + 4] === 32
+      );
+    }
+
+    function isLikelyEnvelope(text) {
+      const lines = text.split(/\r?\n/);
+      if (!lines[0] || !lines[0].startsWith("From ")) return false;
+      let headerCount = 0;
+      for (let i = 1; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line === "") return headerCount > 0;
+        if (/^[\t ]/.test(line)) continue;
+        if (/^[A-Za-z0-9-]+:/.test(line)) headerCount += 1;
+        if (headerCount >= 1) return true;
+      }
+      return false;
+    }
+
+    async function validateEnvelopeAt(file, offset, buffer, bufferStart) {
+      const lookahead = 8192;
+      if (buffer) {
+        const rel = offset - bufferStart;
+        if (rel >= 0 && rel + lookahead <= buffer.length) {
+          const snippet = buffer.slice(rel, rel + lookahead);
+          const text = new TextDecoder("utf-8").decode(snippet);
+          return isLikelyEnvelope(text);
+        }
+      }
+      const slice = await readFileSlice(file.slice(offset, offset + lookahead));
+      const text = new TextDecoder("utf-8").decode(new Uint8Array(slice));
+      return isLikelyEnvelope(text);
+    }
+
+    async function indexMboxFile(file, ui) {
+      ui.status.textContent = "Indexing MBOX...";
+      ui.offsets = [];
+      ui.file = file;
+      ui.headerCache.clear();
+      ui.offsetIndexMap.clear();
+      const chunkSize = 4 * 1024 * 1024;
+      let offset = 0;
+      let prevWasNewline = true;
+      let pendingPrefix = null;
+      const seen = new Set();
+      try {
+        while (offset < file.size) {
+          const slice = file.slice(offset, offset + chunkSize);
+          const buffer = await readFileSlice(slice);
+          const bytes = new Uint8Array(buffer);
+          const candidates = [];
+
+          if (pendingPrefix) {
+            const need = 5 - pendingPrefix.bytes.length;
+            const take = Math.min(need, bytes.length);
+            const combined = new Uint8Array(pendingPrefix.bytes.length + take);
+            combined.set(pendingPrefix.bytes, 0);
+            combined.set(bytes.slice(0, take), pendingPrefix.bytes.length);
+            if (combined.length === 5 && isFromLine(combined, 0)) {
+              candidates.push(pendingPrefix.startOffset);
+            }
+            pendingPrefix = null;
+          }
+
+          for (let i = 0; i < bytes.length; i += 1) {
+            if (prevWasNewline) {
+              if (i + 5 <= bytes.length) {
+                if (isFromLine(bytes, i)) {
+                  candidates.push(offset + i);
+                }
+              } else {
+                pendingPrefix = {
+                  startOffset: offset + i,
+                  bytes: bytes.slice(i),
+                };
+                break;
+              }
+            }
+            if (bytes[i] === 10) {
+              prevWasNewline = true;
+            } else if (bytes[i] !== 13) {
+              prevWasNewline = false;
+            }
+          }
+
+          for (const candidate of candidates) {
+            if (seen.has(candidate)) continue;
+            const ok = await validateEnvelopeAt(file, candidate, bytes, offset);
+            if (ok) {
+              ui.offsets.push(candidate);
+              seen.add(candidate);
+            }
+          }
+
+          offset += bytes.length;
+          const readMb = (offset / (1024 * 1024)).toFixed(1);
+          ui.status.textContent = `Indexing: ${readMb} MB | Messages: ${ui.offsets.length}`;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+        ui.offsets.sort((a, b) => a - b);
+        ui.offsets.forEach((pos, idx) => ui.offsetIndexMap.set(pos, idx));
+        ui.status.textContent = `Index complete. Messages: ${ui.offsets.length}`;
+        ui.pageInput.value = "1";
+        await renderMboxPage(ui);
+      } catch (err) {
+        ui.status.textContent = "Cannot read file. Re-open it with the picker or copy it locally.";
+      }
+    }
+
+    function getMessageRangeByOffset(ui, offset) {
+      const position = ui.offsetIndexMap.get(offset);
+      if (position == null) return null;
+      const start = offset;
+      const end = position + 1 < ui.offsets.length ? ui.offsets[position + 1] : ui.file.size;
+      return { start, end };
+    }
+
+    async function readMessageText(ui, offset, maxBytes) {
+      if (!ui.file) return "";
+      const range = getMessageRangeByOffset(ui, offset);
+      if (!range) return "";
+      const start = range.start;
+      const end = maxBytes ? Math.min(range.end, start + maxBytes) : range.end;
+      const buffer = await readFileSlice(ui.file.slice(start, end));
+      return new TextDecoder("utf-8").decode(new Uint8Array(buffer));
+    }
+
+    function parseHeadersFromText(text) {
+      const lines = text.split(/\r?\n/);
+      const headers = {};
+      let current = "";
+      let start = 0;
+      if (lines[0] && lines[0].startsWith("From ")) start = 1;
+      while (start < lines.length && lines[start] === "") start += 1;
+      for (let i = start; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line === "") break;
+        if (/^[\t ]/.test(line) && current) {
+          headers[current] = `${headers[current]} ${line.trim()}`;
+          continue;
+        }
+        const split = line.indexOf(":");
+        if (split > 0) {
+          current = line.slice(0, split);
+          headers[current] = line.slice(split + 1).trim();
+        }
+      }
+      return headers;
+    }
+
+    function getIndexList(ui) {
+      if (ui.searchQuery && ui.searchResults.length) return ui.searchResults;
+      if (ui.searchQuery && ui.searchResults.length === 0) return [];
+      return ui.offsets;
+    }
+
+    async function renderMboxPage(ui) {
+      ui.list.innerHTML = "";
+      ui.messages = [];
+      ui.headers.textContent = "";
+      ui.body.textContent = "Select a message to read.";
+      ui.attachments.textContent = "";
+
+      if (!ui.file || ui.offsets.length === 0) return;
+      const pageSize = Math.max(5, Number(ui.pageSizeInput.value) || 50);
+      const page = Math.max(1, Number(ui.pageInput.value) || 1);
+      const list = getIndexList(ui);
+      const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+      const safePage = Math.min(page, totalPages);
+      if (safePage !== page) {
+        ui.pageInput.value = String(safePage);
+      }
+      const pageStart = (safePage - 1) * pageSize;
+      const pageEnd = Math.min(list.length, pageStart + pageSize);
+      const tag = ui.searchQuery ? `Search: "${ui.searchQuery}"` : "All messages";
+      ui.status.textContent = `Page ${safePage} / ${totalPages} | Messages: ${list.length} | ${tag}`;
+
+      for (let i = pageStart; i < pageEnd; i += 1) {
+        const index = list[i];
+        let headers = ui.headerCache.get(index);
+        if (!headers) {
+          const snippet = await readMessageText(ui, index, 128 * 1024);
+          headers = parseHeadersFromText(snippet);
+          ui.headerCache.set(index, headers);
+        }
+        const msg = {
+          offset: index,
+          headers,
+          subject: decodeMimeHeader(headers.Subject) || "(no subject)",
+          from: decodeMimeHeader(headers.From) || "",
+          to: decodeMimeHeader(headers.To) || "",
+          date: decodeMimeHeader(headers.Date) || "",
+        };
+        ui.messages.push(msg);
+        const item = document.createElement("div");
+        item.className = "mbox-item";
+        item.innerHTML = `<h4>${msg.subject}</h4><p>${msg.from || "Unknown sender"}</p>`;
+        item.addEventListener("click", () => loadMboxMessage(ui, msg, item));
+        ui.list.appendChild(item);
+      }
+    }
+
+    function decodeQuotedPrintable(input) {
+      return input.replace(/=(\r?\n)/g, "").replace(/=([0-9A-F]{2})/gi, (_, hex) => {
+        const code = parseInt(hex, 16);
+        return String.fromCharCode(code);
+      });
+    }
+
+    function decodeMimeHeader(value) {
+      if (!value) return "";
+      return value.replace(/=\?([^?]+)\?([bqBQ])\?([^?]+)\?=/g, (_, charset, enc, text) => {
+        const lower = enc.toLowerCase();
+        if (lower === "b") {
+          try {
+            return new TextDecoder(charset).decode(base64ToBytes(text));
+          } catch {
+            return "";
+          }
+        }
+        const qp = text.replace(/_/g, " ");
+        return decodeQuotedPrintable(qp);
+      });
+    }
+
+    function base64ToBytes(data) {
+      const bin = atob(data.replace(/\s+/g, ""));
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) {
+        out[i] = bin.charCodeAt(i);
+      }
+      return out;
+    }
+
+    function sanitizeFilename(name) {
+      if (!name) return "attachment";
+      return name.replace(/[\\/:*?"<>|]+/g, "_");
+    }
+
+    async function runGlobalSearch(ui) {
+      if (!ui.file || ui.offsets.length === 0) {
+        ui.status.textContent = "Index the MBOX first.";
+        return;
+      }
+      const query = ui.searchInput.value.trim().toLowerCase();
+      ui.searchQuery = query;
+      ui.searchResults = [];
+      if (!query) {
+        renderMboxPage(ui);
+        return;
+      }
+      const token = Date.now();
+      ui.searchToken = token;
+      ui.status.textContent = "Searching...";
+
+      for (let i = 0; i < ui.offsets.length; i += 1) {
+        if (ui.searchToken !== token) return;
+        const index = ui.offsets[i];
+        let headers = ui.headerCache.get(index);
+        if (!headers) {
+          const snippet = await readMessageText(ui, index, 128 * 1024);
+          headers = parseHeadersFromText(snippet);
+          ui.headerCache.set(index, headers);
+        }
+        const hay = `${headers.Subject || ""} ${headers.From || ""} ${headers.To || ""}`.toLowerCase();
+        if (hay.includes(query)) {
+          ui.searchResults.push(index);
+        }
+        if (i % 200 === 0) {
+          ui.status.textContent = `Searching ${i + 1} / ${ui.offsets.length}... matches: ${ui.searchResults.length}`;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      }
+      ui.pageInput.value = "1";
+      renderMboxPage(ui);
+    }
+
+    function parseMimeParts(headers, body) {
+      const contentType = headers["Content-Type"] || headers["content-type"] || "";
+      return parseMimeBody(contentType, body);
+    }
+
+    function parseMimeBody(contentType, body) {
+      const boundaryMatch = contentType.match(/boundary="?([^\";]+)"?/i);
+      if (!boundaryMatch) return [];
+      const boundary = boundaryMatch[1];
+      const parts = body.split(`--${boundary}`).slice(1);
+      const attachments = [];
+      for (const part of parts) {
+        if (part.startsWith("--")) continue;
+        const cleaned = part.replace(/^\r?\n/, "");
+        const section = cleaned.split(/\r?\n\r?\n/);
+        if (section.length < 2) continue;
+        const headerLines = section.shift().split(/\r?\n/);
+        const partHeaders = {};
+        let current = "";
+        for (const line of headerLines) {
+          if (/^[\t ]/.test(line) && current) {
+            partHeaders[current] = `${partHeaders[current]} ${line.trim()}`;
+            continue;
+          }
+          const split = line.indexOf(":");
+          if (split > 0) {
+            current = line.slice(0, split);
+            partHeaders[current] = line.slice(split + 1).trim();
+          }
+        }
+        const partContentType = partHeaders["Content-Type"] || "text/plain";
+        const partBody = section.join("\n").trim();
+        if (/multipart\//i.test(partContentType)) {
+          attachments.push(...parseMimeBody(partContentType, partBody));
+          continue;
+        }
+        const disposition = partHeaders["Content-Disposition"] || "";
+        const filenameMatch = disposition.match(/filename="?([^\";]+)"?/i) ||
+          partContentType.match(/name="?([^\";]+)"?/i);
+        const filename = filenameMatch ? filenameMatch[1] : "";
+        if (!/attachment/i.test(disposition) && !/inline/i.test(disposition) && !filename) continue;
+        if (!filename) continue;
+        const encoding = (partHeaders["Content-Transfer-Encoding"] || "").toLowerCase();
+        let bytes = null;
+        if (encoding === "base64") {
+          bytes = base64ToBytes(partBody);
+        } else if (encoding === "quoted-printable") {
+          const decoded = decodeQuotedPrintable(partBody);
+          bytes = new TextEncoder().encode(decoded);
+        } else {
+          bytes = new TextEncoder().encode(partBody);
+        }
+        attachments.push({
+          filename: sanitizeFilename(filename || "attachment"),
+          encoding,
+          contentType: partContentType,
+          bytes,
+        });
+      }
+      return attachments;
+    }
+
+    async function loadMboxMessage(ui, msg, row) {
+      ui.list.querySelectorAll(".mbox-item").forEach((el) => el.classList.remove("active"));
+      if (row) row.classList.add("active");
+
+      const range = getMessageRangeByOffset(ui, msg.offset);
+      if (!range) {
+        ui.body.textContent = "Message offset not found in index.";
+        return;
+      }
+      const raw = await readMessageText(ui, msg.offset);
+      const lines = raw.split(/\r?\n/);
+      const parsed = parseMboxMessage(lines, Number.MAX_SAFE_INTEGER);
+      const displayLimit = 200000;
+      let displayBody = parsed.body;
+      let displayTruncated = false;
+      if (displayBody.length > displayLimit) {
+        displayBody = displayBody.slice(0, displayLimit);
+        displayTruncated = true;
+      }
+      const from = decodeMimeHeader(parsed.from) || "-";
+      const to = decodeMimeHeader(parsed.to) || "-";
+      const date = decodeMimeHeader(parsed.date) || "-";
+      ui.headers.textContent = `From: ${from} | To: ${to} | Date: ${date}`;
+      ui.body.textContent = displayBody.trim() || "(empty body)";
+      if (displayTruncated) {
+        ui.body.textContent += "\n\n[Body truncated]";
+      }
+      const maxAttachmentScan = 50 * 1024 * 1024;
+      if (range.end - range.start > maxAttachmentScan) {
+        ui.attachments.innerHTML = "";
+        const info = document.createElement("div");
+        info.textContent = "Message is large. Click to parse attachments.";
+        const btn = document.createElement("a");
+        btn.href = "#";
+        btn.textContent = "Parse attachments";
+        btn.addEventListener("click", async (event) => {
+          event.preventDefault();
+          await parseAndRenderAttachments(ui, parsed);
+        });
+        ui.attachments.appendChild(info);
+        ui.attachments.appendChild(btn);
+      } else {
+        await parseAndRenderAttachments(ui, parsed);
+      }
+    }
+
+    async function parseAndRenderAttachments(ui, parsed) {
+      ui.attachments.textContent = "Parsing attachments...";
+      const attachments = parseMimeParts(parsed.headers, parsed.body);
+      if (!attachments.length) {
+        ui.attachments.textContent = "No attachments detected.";
+        return;
+      }
+      ui.attachments.innerHTML = "";
+      attachments.forEach((att) => {
+        const blob = new Blob([att.bytes], { type: att.contentType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = att.filename;
+        link.textContent = `Download ${att.filename}`;
+        ui.attachments.appendChild(link);
+      });
+    }
+
+    function buildTree() {
+      for (const entry of entries) {
+        const parts = entry.path.split("/").filter(Boolean);
+        let current = root;
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i];
+          const isLeaf = i === parts.length - 1;
+          if (!current.children.has(part)) {
+            current.children.set(part, {
+              name: part,
+              path: current.path ? `${current.path}/${part}` : part,
+              type: isLeaf ? entry.type : "dir",
+              children: new Map(),
+              entry: null,
+            });
+          }
+          current = current.children.get(part);
+          if (isLeaf) {
+            current.type = entry.type;
+            current.entry = entry;
+          }
+        }
+      }
+    }
+
+    function renderNode(node) {
+      const li = document.createElement("li");
+      const row = document.createElement("div");
+      row.className = "node";
+
+      if (node.type === "dir") {
+        const toggle = document.createElement("button");
+        toggle.className = "toggle";
+        toggle.textContent = "+";
+        toggle.setAttribute("aria-label", "Toggle folder");
+        const label = document.createElement("span");
+        label.className = "label";
+        label.textContent = node.name;
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "dir";
+        row.appendChild(toggle);
+        row.appendChild(label);
+        row.appendChild(badge);
+        li.appendChild(row);
+
+        const childList = document.createElement("ul");
+        childList.hidden = true;
+        li.appendChild(childList);
+
+        toggle.addEventListener("click", () => {
+          const isOpen = !childList.hidden;
+          childList.hidden = isOpen;
+          toggle.textContent = isOpen ? "+" : "-";
+        });
+
+        row.addEventListener("click", (event) => {
+          if (event.target === toggle) return;
+          const isOpen = !childList.hidden;
+          childList.hidden = isOpen;
+          toggle.textContent = isOpen ? "+" : "-";
+        });
+
+        const children = Array.from(node.children.values()).sort((a, b) => {
+          if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+          return a.name.localeCompare(b.name);
+        });
+        for (const child of children) {
+          childList.appendChild(renderNode(child));
+        }
+      } else {
+        const spacer = document.createElement("span");
+        spacer.style.width = "18px";
+        const label = document.createElement("span");
+        label.className = "label";
+        label.textContent = node.name;
+        row.appendChild(spacer);
+        row.appendChild(label);
+        row.addEventListener("click", () => selectEntry(node.entry, row));
+        li.appendChild(row);
+      }
+      return li;
+    }
+
+    function renderTree() {
+      const tree = document.getElementById("tree");
+      tree.innerHTML = "";
+      const ul = document.createElement("ul");
+      const children = Array.from(root.children.values()).sort((a, b) => {
+        if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+      for (const child of children) {
+        ul.appendChild(renderNode(child));
+      }
+      tree.appendChild(ul);
+    }
+
+    function selectEntry(entry, row) {
+      const filePath = document.getElementById("filePath");
+      const frame = document.getElementById("frame");
+      const details = document.getElementById("details");
+      const actions = document.getElementById("actions");
+      if (!entry) return;
+
+      document.querySelectorAll(".node.active").forEach((el) => el.classList.remove("active"));
+      if (row) row.classList.add("active");
+
+      const url = encodePath(entry.path);
+      const ext = entry.path.split(".").pop().toLowerCase();
+      filePath.textContent = entry.path;
+      frame.innerHTML = "";
+      actions.innerHTML = "";
+
+      let previewEl = null;
+      if (mboxExt.has(ext)) {
+        const ui = buildMboxShell();
+        frame.appendChild(ui.wrapper);
+        ui.filterInput.addEventListener("input", () => renderMboxList(ui));
+        ui.pageSizeInput.addEventListener("change", () => renderMboxPage(ui));
+        ui.pageInput.addEventListener("change", () => renderMboxPage(ui));
+        ui.prevBtn.addEventListener("click", () => {
+          const page = Math.max(1, Number(ui.pageInput.value) || 1);
+          ui.pageInput.value = String(Math.max(1, page - 1));
+          renderMboxPage(ui);
+        });
+        ui.nextBtn.addEventListener("click", () => {
+          const list = getIndexList(ui);
+          const pageSize = Math.max(5, Number(ui.pageSizeInput.value) || 50);
+          const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+          const page = Math.max(1, Number(ui.pageInput.value) || 1);
+          ui.pageInput.value = String(Math.min(totalPages, page + 1));
+          renderMboxPage(ui);
+        });
+        ui.searchBtn.addEventListener("click", () => runGlobalSearch(ui));
+        ui.searchInput.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") runGlobalSearch(ui);
+        });
+        ui.clearBtn.addEventListener("click", () => {
+          ui.searchQuery = "";
+          ui.searchResults = [];
+          ui.searchInput.value = "";
+          renderMboxPage(ui);
+        });
+        ui.fileInput.addEventListener("change", (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          indexMboxFile(file, ui);
+        });
+
+        const large = entry.size > 50 * 1024 * 1024;
+        if (large) {
+          ui.status.textContent = "Large MBOX. Use the file picker to index all messages.";
+        } else {
+          ui.status.textContent = "Use the file picker to index all messages.";
+        }
+      } else if (imageExt.has(ext)) {
+        previewEl = document.createElement("img");
+        previewEl.src = url;
+      } else if (videoExt.has(ext)) {
+        previewEl = document.createElement("video");
+        previewEl.src = url;
+        previewEl.controls = true;
+      } else if (audioExt.has(ext)) {
+        previewEl = document.createElement("audio");
+        previewEl.src = url;
+        previewEl.controls = true;
+      } else if (pdfExt.has(ext) || textExt.has(ext)) {
+        previewEl = document.createElement("iframe");
+        previewEl.src = url;
+      }
+
+      if (previewEl) {
+        frame.appendChild(previewEl);
+      } else if (!mboxExt.has(ext)) {
+        frame.textContent = "Preview not available. Use the open button.";
+      }
+
+      const openLink = document.createElement("a");
+      openLink.href = url;
+      openLink.textContent = "Open file";
+      openLink.target = "_blank";
+      actions.appendChild(openLink);
+
+      const openDir = document.createElement("a");
+      openDir.href = encodePath(entry.path.split("/").slice(0, -1).join("/") || ".");
+      openDir.textContent = "Open folder";
+      openDir.className = "secondary";
+      openDir.target = "_blank";
+      actions.appendChild(openDir);
+
+      const date = new Date(entry.mtime * 1000);
+      details.textContent = `Size: ${formatSize(entry.size)} | Modified: ${date.toLocaleString()}`;
+    }
+
+    function renderStats() {
+      const stats = document.getElementById("stats");
+      const totalSize = fileEntries.reduce((sum, entry) => sum + entry.size, 0);
+      stats.textContent = `Files: ${fileEntries.length} | Size: ${formatSize(totalSize)}`;
+    }
+
+    function renderResults(matches, query) {
+      const results = document.getElementById("results");
+      results.innerHTML = "";
+      if (!query) {
+        results.hidden = true;
+        return;
+      }
+      results.hidden = false;
+      const header = document.createElement("div");
+      header.className = "meta";
+      header.textContent = `Matches: ${matches.length}`;
+      results.appendChild(header);
+
+      const list = document.createElement("div");
+      const max = 250;
+      for (const entry of matches.slice(0, max)) {
+        const row = document.createElement("div");
+        row.className = "result";
+        row.textContent = entry.path;
+        row.addEventListener("click", () => selectEntry(entry));
+        list.appendChild(row);
+      }
+      if (matches.length > max) {
+        const note = document.createElement("div");
+        note.className = "hint";
+        note.textContent = `Showing first ${max} results. Narrow your search.`;
+        list.appendChild(note);
+      }
+      results.appendChild(list);
+    }
+
+    function wireSearch() {
+      const search = document.getElementById("search");
+      const tree = document.getElementById("tree");
+      search.addEventListener("input", () => {
+        const query = search.value.trim().toLowerCase();
+        if (!query) {
+          tree.hidden = false;
+          renderResults([], "");
+          return;
+        }
+        tree.hidden = true;
+        const matches = fileEntries.filter((entry) => entry.path.toLowerCase().includes(query));
+        renderResults(matches, query);
+      });
+    }
+
+    buildTree();
+    renderTree();
+    renderStats();
+    wireSearch();
+  </script>
+</body>
+</html>
